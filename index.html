@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Çentik — Notlarım</title>
+<meta name="claude:search" content="Orkun Notes, Google Keep tarzı bir not uygulaması. Not eklenir, renklendirilir, sabitlenir, aranır, arşivlenir ve silinir. Köşesi kesik renkli kartlardan oluşur.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9eef3;--surface:#fff;--ink:#172033;--mute:#5b6579;--accent:#2f4bd8;--c0:#fff;--c1:#ffe27a;--c2:#ffc2c7;--c3:#bfe8c9;--c4:#c5dcff;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101521;--surface:#1b2232;--ink:#e8ecf5;--mute:#a3adc2;--accent:#8fa2ff;--c0:#1b2232;--c1:#54461a;--c2:#5a2e38;--c3:#214a32;--c4:#233d66;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101521;--surface:#1b2232;--ink:#e8ecf5;--mute:#a3adc2;--accent:#8fa2ff;--c0:#1b2232;--c1:#54461a;--c2:#5a2e38;--c3:#214a32;--c4:#233d66;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:20px 16px 60px}
+h1{margin:0 0 12px;font-size:2.4rem;letter-spacing:-.03em}
+input,textarea,button{font:inherit;color:inherit}
+input,textarea{width:100%;border:0;background:transparent;padding:8px 0}
+textarea{min-height:80px;resize:vertical}
+button{border:0;background:none;cursor:pointer;padding:6px 10px;border-radius:8px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent)}
+.primary{background:var(--accent);color:var(--bg);font-weight:700}
+.box{background:var(--surface);border-radius:14px;padding:8px 14px 12px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sw{width:30px;height:30px;border-radius:50%;border:1px solid var(--mute);padding:0}
+.sw[aria-pressed=true]{outline:3px solid var(--accent)}
+.end{margin-left:auto}
+#search{background:var(--surface);border-radius:99px;padding:10px 16px;margin:16px 0 8px}
+#grid{columns:2 160px;column-gap:10px;margin-top:12px}
+.note{break-inside:avoid;margin-bottom:10px;padding:14px;background:var(--col);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%);border-radius:6px;cursor:pointer;width:100%;text-align:left;display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.note b{display:block;font-size:1.1rem;margin-right:14px}
+.note small{display:block;color:var(--ink);opacity:.7;margin-top:8px}
+dialog{width:min(560px,92vw);border:0;border-radius:14px;background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:#0008}
+#status{color:var(--mute);font-size:.9rem}
+#sum{margin-top:14px}#sum:empty{display:none}
+.chk{display:flex;gap:8px;align-items:center}.chk input[type=checkbox]{width:20px;height:20px;flex:none}
+img,audio,canvas{max-width:100%;border-radius:8px}canvas{width:100%;background:#fff;touch-action:none;border:1px solid var(--mute)}
+.tool{border:1px solid var(--mute);margin-top:6px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Orkun Notes</h1>
+<div class="box">
+  <input id="t" placeholder="Başlık" aria-label="Başlık">
+  <textarea id="b" placeholder="Aklındakini yaz…" aria-label="Not"></textarea>
+  <div class="row"><span id="colors" class="row"></span><button id="more" class="end" disabled>Liste / ek</button><button id="add" class="primary" disabled>Notu ekle</button></div>
+</div>
+<div id="sum" class="box"></div>
+<input id="search" type="search" placeholder="Notlarda ara" aria-label="Notlarda ara">
+<div class="row"><button id="tab">Arşivi göster</button><span id="status" class="end">Notlar yükleniyor…</span></div>
+<div id="grid"></div>
+</main>
+<dialog id="dlg">
+  <input id="et" aria-label="Başlık" placeholder="Başlık">
+  <textarea id="eb" rows="8" aria-label="Not"></textarea>
+  <div id="todos"></div>
+  <input id="newtodo" placeholder="+ Yapılacak ekle (Enter)" aria-label="Yapılacak ekle" enterkeyhint="done">
+  <div id="files"></div>
+  <div class="row"><button id="upb" class="tool">Resim / PDF</button><button id="rec" class="tool">Ses kaydet</button><button id="drawb" class="tool">Çizim</button></div>
+  <input id="file" type="file" accept="image/*,application/pdf" hidden>
+  <div id="pad" hidden><canvas id="cv" width="600" height="400"></canvas><div class="row"><button id="clr">Temizle</button><button id="keep" class="primary end">Çizimi ekle</button></div></div>
+  <div id="msg" role="status"></div>
+  <div class="row" id="ecolors"></div>
+  <div class="row"><button id="pin"></button><button id="arc"></button><button id="del">Sil</button><button id="save" class="primary end">Tamam</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const names=["Beyaz","Sarı","Pembe","Yeşil","Mavi"];
+let notes={},archived=false,newColor=0,edit=null,editId=null,col=null,queue={},assets=null,audio=null,sounds={},recorder=null;
+const el=(tag,props)=>Object.assign(document.createElement(tag),props);
+const text=n=>[n.t,n.b,...(n.todo||[]).map(o=>o.x),...(n.files||[]).map(f=>f.name)].join(" ");
+function swatches(el,cur,pick){
+  el.textContent="";
+  names.forEach((n,i)=>{const s=document.createElement("button");s.className="sw";s.style.background=`var(--c${i})`;s.ariaLabel=n;s.setAttribute("aria-pressed",i===cur);s.onclick=()=>{pick(i);swatches(el,i,pick)};el.append(s)});
+}
+function render(){
+  const q=$("search").value.toLocaleLowerCase("tr");
+  const list=Object.entries(notes).filter(([,n])=>!!n.arc===archived&&text(n).toLocaleLowerCase("tr").includes(q))
+    .sort(([,a],[,b])=>(!!b.pin-!!a.pin)||b.at-a.at);
+  const g=$("grid");g.textContent="";
+  for(const [id,n] of list){
+    const c=document.createElement("button");c.className="note";c.style.setProperty("--col",`var(--c${Number(n.c)||0})`);
+    const h=document.createElement("b");h.textContent=n.t;
+    c.append(h,document.createTextNode(n.b));
+    (n.todo||[]).slice(0,5).forEach(o=>c.append(el("div",{textContent:(o.d?"☑ ":"☐ ")+o.x})));
+    (n.files||[]).forEach(f=>c.append(f.type==="img"?el("img",{src:src(f.id),alt:f.name}):el("small",{textContent:f.name})));
+    if(n.pin){const s=document.createElement("small");s.textContent="Sabitlendi";c.append(s)}
+    c.onclick=()=>open(id);g.append(c);
+  }
+  summary();
+  if(!list.length)g.textContent=q?"Aramanla eşleşen not yok.":archived?"Arşiv boş.":"Henüz not yok. İlk notunu yukarıya yaz.";
+}
+function summary(){
+  const box=$("sum");box.textContent="";
+  const open=[];Object.values(notes).forEach(n=>{if(!n.arc)(n.todo||[]).forEach(o=>{if(!o.d)open.push(o.x)})});
+  if(!open.length)return;
+  box.append(el("b",{textContent:open.length+" yapılacak bekliyor"}));
+  open.slice(0,3).forEach(x=>box.append(el("div",{textContent:"☐ "+x})));
+}
+function local(){try{localStorage.setItem("centik",JSON.stringify(notes))}catch(e){$("status").textContent="Kaydedilemedi"}}
+function put(id,n){
+  if(n)notes[id]=n;else delete notes[id];
+  render();
+  if(!col)return local();
+  queue[id]=(queue[id]||Promise.resolve()).then(()=>n?col.doc(id).set(n):col.doc(id).delete())
+    .then(()=>$("status").textContent="Kaydedildi")
+    .catch(()=>$("status").textContent="Kaydedilemedi. Bağlantını kontrol et.");
+}
+function labels(){$("pin").textContent=edit.pin?"Sabitlemeyi kaldır":"Sabitle";$("arc").textContent=edit.arc?"Arşivden çıkar":"Arşivle"}
+function open(id){
+  const n=notes[id];editId=id;edit={...n,todo:(n.todo||[]).map(o=>({...o})),files:[...(n.files||[])]};
+  $("et").value=edit.t;$("eb").value=edit.b;$("del").textContent="Sil";$("msg").textContent="";$("pad").hidden=true;extras();
+  swatches($("ecolors"),edit.c,i=>edit.c=i);labels();$("dlg").showModal();
+}
+function commit(){$("dlg").close()}
+$("dlg").onclose=()=>{
+  if(recorder)recorder.stop();
+  if(!editId)return;
+  const n={...edit,t:$("et").value,b:$("eb").value};
+  put(editId,n.t||n.b||n.todo.length||n.files.length?n:null);
+};
+function save(){put(editId,{...edit,t:$("et").value,b:$("eb").value})}
+function extras(){
+  const t=$("todos");t.textContent="";
+  edit.todo.forEach((o,i)=>{
+    const r=el("div",{className:"chk"}),c=el("input",{type:"checkbox",checked:o.d,ariaLabel:o.x});
+    c.onchange=()=>o.d=c.checked;
+    r.append(c,el("span",{textContent:o.x}),el("button",{className:"end",textContent:"×",ariaLabel:"Maddeyi sil",onclick:()=>{edit.todo.splice(i,1);extras()}}));t.append(r);
+  });
+  const f=$("files");f.textContent="";
+  edit.files.forEach((x,i)=>{
+    const d=el("div",{});
+    if(x.type==="img")d.append(el("img",{src:src(x.id),alt:x.name}));
+    else if(x.type==="pdf")d.append(el("a",{href:src(x.id),target:"_blank",textContent:x.name,onclick:e=>openPdf(e,x.id)}));
+    else{const a=el("audio",{controls:true});d.append(a);audio.doc(x.id).get().then(s=>{if(s.exists)a.src=s.data().d}).catch(()=>$("msg").textContent="Ses yüklenemedi.")}
+    d.append(el("button",{textContent:"Eki kaldır",onclick:()=>{edit.files.splice(i,1);drop(x);extras();save()}}));f.append(d);
+  });
+}
+function drop(x){const p=x.type==="ses"?audio&&audio.doc(x.id).delete():assets&&assets.delete(x.id);if(p)p.catch(()=>{})}
+function attach(file){edit.files.push(file);extras();save();$("msg").textContent="Eklendi."}
+async function upload(blob,name){
+  if(!assets)return $("msg").textContent="Dosya ekleme bu görünümde kullanılamıyor.";
+  const id=editId;$("msg").textContent="Yükleniyor…";
+  try{const r=await assets.upload(blob);if(id===editId&&$("dlg").open)attach({id:r.id,name,type:blob.type==="application/pdf"?"pdf":"img"});else assets.delete(r.id)}
+  catch(e){$("msg").textContent="Yüklenemedi: "+e.message}
+}
+$("newtodo").onkeydown=e=>{const v=e.target.value.trim();if(e.key!=="Enter"||!v)return;edit.todo.push({x:v,d:false});e.target.value="";extras()};
+$("upb").onclick=()=>$("file").click();
+$("file").onchange=e=>{const f=e.target.files[0];if(f)upload(f,f.name);e.target.value=""};
+$("rec").onclick=async()=>{
+  if(recorder)return recorder.stop();
+  if(!audio)return $("msg").textContent="Ses kaydı bu görünümde kullanılamıyor.";
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[],id=editId;
+    const r=recorder=new MediaRecorder(stream,{audioBitsPerSecond:24000});
+    const stop=setTimeout(()=>{if(r.state==="recording")r.stop()},30000);
+    r.ondataavailable=e=>parts.push(e.data);
+    r.onstop=()=>{
+      clearTimeout(stop);stream.getTracks().forEach(t=>t.stop());recorder=null;$("rec").textContent="Ses kaydet";
+      const fr=new FileReader();
+      fr.onload=async()=>{
+        if(fr.result.length>700000)return $("msg").textContent="Kayıt çok büyük, daha kısa dene.";
+        const aid="s"+Date.now();
+        try{await audio.doc(aid).set({d:fr.result});if(id===editId&&$("dlg").open)attach({id:aid,name:"Ses kaydı",type:"ses"});else audio.doc(aid).delete()}
+        catch(e){$("msg").textContent="Ses kaydedilemedi."}
+      };
+      fr.readAsDataURL(new Blob(parts,{type:r.mimeType}));
+    };
+    r.start();$("rec").textContent="Kaydı durdur";$("msg").textContent="Kaydediliyor (en fazla 30 sn)…";
+  }catch(e){recorder=null;$("msg").textContent="Mikrofon açılamadı. İzni kontrol et."}
+};
+const cx=$("cv").getContext("2d");let down=false;
+function clearPad(){cx.fillStyle="#fff";cx.fillRect(0,0,600,400)}
+function point(e){const r=$("cv").getBoundingClientRect();return[(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*400/r.height]}
+$("cv").onpointerdown=e=>{down=true;cx.beginPath();cx.moveTo(...point(e))};
+$("cv").onpointermove=e=>{if(!down)return;cx.lineWidth=4;cx.lineCap="round";cx.strokeStyle="#172033";cx.lineTo(...point(e));cx.stroke()};
+onpointerup=onpointercancel=()=>down=false;
+$("drawb").onclick=()=>{$("pad").hidden=!$("pad").hidden;clearPad()};
+$("clr").onclick=clearPad;
+$("keep").onclick=()=>$("cv").toBlob(b=>{upload(b,"Çizim");$("pad").hidden=true},"image/png");
+$("more").onclick=()=>{
+  const id="n"+Date.now();
+  notes[id]={t:$("t").value,b:$("b").value,c:newColor,pin:false,arc:false,at:Date.now()};
+  $("t").value=$("b").value="";open(id);
+};
+$("save").onclick=commit;
+$("pin").onclick=()=>{edit.pin=!edit.pin;labels()};
+$("arc").onclick=()=>{edit.arc=!edit.arc;commit()};
+$("del").onclick=()=>{if($("del").textContent==="Sil"){$("del").textContent="Silmek için tekrar dokun";return}edit.files.forEach(drop);put(editId,null);editId=null;$("dlg").close()};
+$("add").onclick=()=>{
+  const t=$("t").value.trim(),b=$("b").value.trim();if(!t&&!b)return;
+  put("n"+Date.now()+Math.random().toString(36).slice(2,6),{t,b,c:newColor,pin:false,arc:false,at:Date.now()});
+  $("t").value=$("b").value="";
+};
+$("search").oninput=render;
+$("tab").onclick=()=>{archived=!archived;$("tab").textContent=archived?"Notlara dön":"Arşivi göster";render()};
+swatches($("colors"),0,i=>newColor=i);
+function ready(msg){$("status").textContent=msg;$("add").disabled=$("more").disabled=false;render()}
+const urls={};let idb=null;
+function src(id){return urls[id]||"/_blob/"+id}
+function run(mode,f){return new Promise((ok,no)=>{const t=idb.transaction("f",mode),r=f(t.objectStore("f"));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(new Error("Telefon depolamasına yazılamadı"))})}
+async function localFiles(){
+  idb=await new Promise((ok,no)=>{const r=indexedDB.open("centik",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>ok(r.result);r.onerror=no});
+  const keys=await run("readonly",s=>s.getAllKeys());
+  for(const k of keys){const v=await run("readonly",s=>s.get(k));if(v instanceof Blob)urls[k]=URL.createObjectURL(v)}
+  const del=id=>run("readwrite",s=>s.delete(id));
+  assets={delete:del,upload:async b=>{const id="f"+Date.now();await run("readwrite",s=>s.put(b,id));urls[id]=URL.createObjectURL(b);return{id}}};
+  audio={doc:id=>({delete:()=>del(id),set:v=>run("readwrite",s=>s.put(v,id)),get:async()=>{const v=await run("readonly",s=>s.get(id));return{exists:!!v,data:()=>v}}})};
+}
+async function openPdf(e,id){
+  const cap=window.Capacitor;
+  if(!cap||!cap.isNativePlatform())return;
+  e.preventDefault();
+  try{
+    const blob=await run("readonly",s=>s.get(id));
+    const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=no;r.readAsDataURL(blob)});
+    const f=await cap.Plugins.Filesystem.writeFile({path:id+".pdf",data,directory:"CACHE"});
+    await cap.Plugins.FileViewer.openDocumentFromLocalPath({path:f.uri});
+  }catch(err){$("msg").textContent="PDF açılamadı. Telefonda bir PDF okuyucu olduğundan emin ol."}
+}
+(async()=>{
+  try{
+    const db=window.claude&&await window.claude.use("db");
+    const user=db&&await window.claude.use("user");
+    const uid=user&&await user.id();
+    if(uid){
+      col=db.collection("data/users/"+uid);
+      audio=db.collection("data/users/"+uid+"/lists/audio");
+      assets=await window.claude.use("assets");
+      const timer=setTimeout(()=>$("status").textContent="Notlar yüklenemedi. Sayfayı yeniden aç.",10000);
+      col.onSnapshot(s=>{clearTimeout(timer);notes={};s.docs.forEach(d=>notes[d.id]=d.data());ready("Hesabına kaydediliyor")},
+        ()=>{clearTimeout(timer);$("status").textContent="Notlar yüklenemedi. Sayfayı yeniden aç."});
+      return;
+    }
+  }catch(e){col=null}
+  try{notes=JSON.parse(localStorage.getItem("centik"))||{}}catch(e){}
+  try{await localFiles()}catch(e){}
+  ready("Bu cihaza kaydediliyor");
+})();
+</script>
+</body>
+</html>
