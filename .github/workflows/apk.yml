@@ -29,7 +29,7 @@ jobs:
       - name: Android projesi
         run: |
           npm init -y
-          npm install @capacitor/core@8 @capacitor/android@8 @capacitor/filesystem@8 @capacitor/file-viewer
+          npm install @capacitor/core@8 @capacitor/android@8 @capacitor/filesystem@8 @capacitor/file-viewer --lagacy peer deps
           npm install -D @capacitor/cli@8
           npx cap init "Orkun Notes" com.adiniz.centik --web-dir www
           mkdir www
